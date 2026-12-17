@@ -83,6 +83,25 @@ def test_single_segment_f_nodes_accepted():
     np.testing.assert_array_equal(x1, x2)
 
 
+@pytest.mark.parametrize("n", [7, 8, 1001])
+def test_timmer_koenig_odd_length(n):
+    # the output must be the real (Hermitian) inverse of the drawn spectrum,
+    # for odd as well as even lengths; numpy's irfft is the reference
+    h, alpha, dt = np.array([1e-20]), np.array([0.0]), 1.0
+    x = at.noise.timmer_koenig_from_psd([], h, alpha, n * dt, dt, seed=3)
+    assert len(x) == n
+    f = np.linspace(1.0 / ((n - 1) * dt), 1.0 / (2.0 * dt), n // 2 + 1)
+    Sx = h[0] * f ** alpha[0] / (2.0 * np.pi * f) ** 2
+    np.random.seed(3)
+    X = np.zeros(n // 2 + 1, dtype=complex)
+    for j in range(1, n // 2 + 1):
+        X[j] = (np.sqrt(Sx[j]) / 2.0) * (np.random.normal(0, 1) +
+                                         1j * np.random.normal(0, 1))
+    expected = np.fft.irfft(X, n) * np.sqrt((n - 1) / dt)
+    np.testing.assert_allclose(x, expected, rtol=0,
+                               atol=1e-9 * np.abs(expected).max())
+
+
 if __name__ == "__main__":
     test_white_fm_analytic()
     test_flicker_fm_analytic()
